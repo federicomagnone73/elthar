@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>elthar - KABBLER</title>
+<style>
+  :root {
+    --c-primario: #2563eb;
+    --c-secondario: #64748b;
+    --c-sfondo: #f8fafc;
+    --c-testo: #1e293b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    margin: 0;
+    padding: 2rem;
+    background: var(--c-sfondo);
+    color: var(--c-testo);
+    line-height: 1.5;
+  }
+  h1 { margin-top: 0; color: var(--c-primario); }
+  .card {
+    max-width: 640px;
+    margin: 0 auto;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 2rem;
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05);
+  }
+  label { display: block; margin: 1rem 0 0.4rem; font-weight: 600; font-size: 0.9rem; }
+  input[type="text"], input[type="color"] {
+    width: 100%;
+    padding: 0.6rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 1rem;
+  }
+  input[type="color"] { padding: 0.4rem; height: 48px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media (max-width: 480px) { .row { grid-template-columns: 1fr; } }
+  button {
+    margin-top: 1.5rem;
+    padding: 0.7rem 1.5rem;
+    background: var(--c-primario);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+  button:hover { opacity: 0.9; }
+  .msg { margin-top: 1rem; padding: 0.8rem; border-radius: 6px; font-size: 0.9rem; display: none; }
+  .ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+  .err { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+  input[type="file"] { margin: 1rem 0; }
+  .small { font-size: 0.85rem; color: #64748b; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>elthar <span class="small">KABBLER v<span id="ver">-</span></span></h1>
+  <p class="small">Carica un file JSON, modifica i campi e salva il risultato.</p>
+
+  <input type="file" id="fileInput" accept=".json">
+
+  <label>Titolo</label>
+  <input type="text" id="fTitolo">
+
+  <label>Descrizione</label>
+  <input type="text" id="fDescrizione">
+
+  <label>Autore</label>
+  <input type="text" id="fAutore">
+
+  <div class="row">
+    <div>
+      <label>Colore primario</label>
+      <input type="color" id="cPrimario">
+    </div>
+    <div>
+      <label>Colore secondario</label>
+      <input type="color" id="cSecondario">
+    </div>
+  </div>
+  <div class="row">
+    <div>
+      <label>Colore sfondo</label>
+      <input type="color" id="cSfondo">
+    </div>
+    <div>
+      <label>Colore testo</label>
+      <input type="color" id="cTesto">
+    </div>
+  </div>
+
+  <button id="btnSalva">Salva JSON</button>
+  <div id="msg" class="msg"></div>
+</div>
+
+<script>
+const COLORS_DEFAULT = {
+  primario: '#2563eb',
+  secondario: '#64748b',
+  sfondo: '#f8fafc',
+  testo: '#1e293b'
+}
+
+const STORAGE_KEY = 'elthar_kabbler_data'
+
+// Punto 6: svuota lo storage temporaneo alla (ri)apertura
+localStorage.removeItem(STORAGE_KEY)
+
+// Punto 9: cifratura semplice con salt contenuta nel JSON
+function cifra(testo, salt) {
+  let out = ''
+  for (let i = 0; i < testo.length; i++) {
+    out += String.fromCharCode(testo.charCodeAt(i) ^ salt.charCodeAt(i % salt.length))
+  }
+  return btoa(out)
+}
+function decifra(enc, salt) {
+  const testo = atob(enc)
+  let out = ''
+  for (let i = 0; i < testo.length; i++) {
+    out += String.fromCharCode(testo.charCodeAt(i) ^ salt.charCodeAt(i % salt.length))
+  }
+  return out
+}
+
+function aggiornaColori(c) {
+  const root = document.documentElement.style
+  root.setProperty('--c-primario', c.primario || COLORS_DEFAULT.primario)
+  root.setProperty('--c-secondario', c.secondario || COLORS_DEFAULT.secondario)
+  root.setProperty('--c-sfondo', c.sfondo || COLORS_DEFAULT.sfondo)
+  root.setProperty('--c-testo', c.testo || COLORS_DEFAULT.testo)
+}
+
+function mostra(m, tipo) {
+  const el = document.getElementById('msg')
+  el.textContent = m
+  el.className = 'msg ' + (tipo === 'ok' ? 'ok' : 'err')
+  el.style.display = 'block'
+}
+
+function caricaDati(dati) {
+  // Punto 10: legge il campo versione
+  document.getElementById('ver').textContent = dati.versione || '-'
+
+  // Punto 8: colori dal JSON o default
+  aggiornaColori(dati.colori)
+
+  const campi = dati.campi || {}
+  document.getElementById('fTitolo').value = campi.titolo || ''
+  document.getElementById('fDescrizione').value = campi.descrizione || ''
+  document.getElementById('fAutore').value = campi.autore || ''
+
+  const c = dati.colori || COLORS_DEFAULT
+  document.getElementById('cPrimario').value = c.primario || COLORS_DEFAULT.primario
+  document.getElementById('cSecondario').value = c.secondario || COLORS_DEFAULT.secondario
+  document.getElementById('cSfondo').value = c.sfondo || COLORS_DEFAULT.sfondo
+  document.getElementById('cTesto').value = c.testo || COLORS_DEFAULT.testo
+
+  // Punto 6: salva nello storage temporaneo criptato con salt
+  const salt = dati.salt || 'default-salt'
+  try {
+    localStorage.setItem(STORAGE_KEY, cifra(JSON.stringify(dati), salt))
+  } catch (e) {
+    // storage non disponibile: ignorato
+  }
+}
+
+function leggiFile(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = (e) => resolve(JSON.parse(e.target.result))
+    r.onerror = () => reject(new Error('Impossibile leggere il file'))
+    r.readAsText(file)
+  })
+}
+
+function incrementaVersione(v) {
+  if (!v) return '1.0.1'
+  const parti = v.split('.')
+  parti[2] = String(Number(parti[2] || 0) + 1)
+  return parti.join('.')
+}
+
+document.getElementById('fileInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0]
+  if (!file) return
+  try {
+    const dati = await leggiFile(file)
+    caricaDati(dati)
+    mostra('File caricato: ' + file.name, 'ok')
+  } catch (err) {
+    mostra(err.message, 'err')
+  }
+})
+
+document.getElementById('btnSalva').addEventListener('click', () => {
+  const datiStr = localStorage.getItem(STORAGE_KEY)
+  if (!datiStr) {
+    mostra('Nessun dato da salvare. Carica prima un file JSON.', 'err')
+    return
+  }
+
+  let dati
+  try {
+    // Per decifrare serve lo salt: lo leggiamo dai dati correnti in memoria ricostruiti dal form
+    // (lo salt non viene modificato dall'utente, lo recuperiamo dall'ultimo caricamento)
+    const tmp = JSON.parse(decifra(datiStr, 'default-salt'))
+    const salt = tmp.salt || 'default-salt'
+    dati = JSON.parse(decifra(datiStr, salt))
+  } catch {
+    mostra('Impossibile decifrare i dati temporanei.', 'err')
+    return
+  }
+
+  // Punto 3 & 4: raccoglie le modifiche e prepara il JSON da salvare
+  dati.campi = {
+    titolo: document.getElementById('fTitolo').value,
+    descrizione: document.getElementById('fDescrizione').value,
+    autore: document.getElementById('fAutore').value
+  }
+  dati.colori = {
+    primario: document.getElementById('cPrimario').value,
+    secondario: document.getElementById('cSecondario').value,
+    sfondo: document.getElementById('cSfondo').value,
+    testo: document.getElementById('cTesto').value
+  }
+  // Punto 10: versione aggiornata ad ogni salvataggio
+  dati.versione = incrementaVersione(dati.versione)
+
+  const json = JSON.stringify(dati, null, 2)
+  const blob = new Blob([json], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'elthar_' + dati.versione + '.json'
+  a.click()
+  URL.revokeObjectURL(url)
+
+  // Aggiorna storage temporaneo con la nuova versione
+  try {
+    localStorage.setItem(STORAGE_KEY, cifra(json, dati.salt || 'default-salt'))
+  } catch (e) { /* ignorato */ }
+
+  mostra('Salvato: elthar_' + dati.versione + '.json (versione ' + dati.versione + ')', 'ok')
+})
+</script>
+</body>
+</html>

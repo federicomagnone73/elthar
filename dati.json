@@ -1,0 +1,15 @@
+{
+  "versione": "1.0.0",
+  "salt": "elthar-kabbler-salt",
+  "colori": {
+    "primario": "#2563eb",
+    "secondario": "#64748b",
+    "sfondo": "#f8fafc",
+    "testo": "#1e293b"
+  },
+  "campi": {
+    "titolo": "Elthar",
+    "descrizione": "KABBLER - gestione campi JSON",
+    "autore": "federicomagnone73"
+  }
+}
