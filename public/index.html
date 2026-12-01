@@ -112,6 +112,7 @@ const STORAGE_KEY = 'elthar_kabbler_data'
 
 // Punto 6: svuota lo storage temporaneo alla (ri)apertura
 localStorage.removeItem(STORAGE_KEY)
+localStorage.removeItem(STORAGE_KEY + '_salt')
 
 // Punto 9: cifratura semplice con salt contenuta nel JSON
 function cifra(testo, salt) {
@@ -167,6 +168,7 @@ function caricaDati(dati) {
   const salt = dati.salt || 'default-salt'
   try {
     localStorage.setItem(STORAGE_KEY, cifra(JSON.stringify(dati), salt))
+    localStorage.setItem(STORAGE_KEY + '_salt', salt)
   } catch (e) {
     // storage non disponibile: ignorato
   }
@@ -209,10 +211,9 @@ document.getElementById('btnSalva').addEventListener('click', () => {
 
   let dati
   try {
-    // Per decifrare serve lo salt: lo leggiamo dai dati correnti in memoria ricostruiti dal form
-    // (lo salt non viene modificato dall'utente, lo recuperiamo dall'ultimo caricamento)
-    const tmp = JSON.parse(decifra(datiStr, 'default-salt'))
-    const salt = tmp.salt || 'default-salt'
+    // Lo salt non è segreto (sta nel JSON caricato): lo teniamo a parte nello storage
+    // per poter decifrare i dati temporanei al salvataggio.
+    const salt = localStorage.getItem(STORAGE_KEY + '_salt') || 'default-salt'
     dati = JSON.parse(decifra(datiStr, salt))
   } catch {
     mostra('Impossibile decifrare i dati temporanei.', 'err')
