@@ -52,6 +52,11 @@
     cursor: pointer;
   }
   button:hover { opacity: 0.9; }
+  nav { display: flex; gap: 0.5rem; margin: 1rem 0 0; border-bottom: 1px solid #cbd5e1; }
+  .nav-btn { background: #fff; border: 1px solid #cbd5e1; padding: 0.5rem 1rem; cursor: pointer; font-size: 0.9rem; }
+  .nav-btn.active { background: var(--c-primario); color: #fff; border-color: var(--c-primario); }
+  .page { margin-top: 1rem; }
+  .page.hidden { display: none; }
   .msg { margin-top: 1rem; padding: 0.8rem; border-radius: 6px; font-size: 0.9rem; display: none; }
   .ok { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
   .err { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
@@ -66,7 +71,13 @@
 
   <input type="file" id="fileInput" accept=".json">
 
-  <label>Titolo</label>
+  <nav id="nav">
+    <button type="button" class="nav-btn active" data-page="campi">Campi</button>
+    <button type="button" class="nav-btn" data-page="settings">Settings</button>
+  </nav>
+
+  <section id="page-campi" class="page">
+    <label>Titolo</label>
   <input type="text" id="fTitolo">
 
   <label>Descrizione</label>
@@ -74,8 +85,10 @@
 
   <label>Autore</label>
   <input type="text" id="fAutore">
+  </section>
 
-  <div class="row">
+  <section id="page-settings" class="page hidden">
+    <div class="row">
     <div>
       <label>Colore primario</label>
       <input type="color" id="cPrimario">
@@ -95,6 +108,7 @@
       <input type="color" id="cTesto">
     </div>
   </div>
+  </section>
 
   <button id="btnSalva">Salva JSON</button>
   <div id="msg" class="msg"></div>
@@ -150,15 +164,15 @@ function caricaDati(dati) {
   // Punto 10: legge il campo versione
   document.getElementById('ver').textContent = dati.versione || '-'
 
-  // Punto 8: colori dal JSON o default
-  aggiornaColori(dati.colori)
+  // Punto 8: colori dal JSON (sezione settings) o default
+  aggiornaColori(dati.settings?.colori)
 
   const campi = dati.campi || {}
   document.getElementById('fTitolo').value = campi.titolo || ''
   document.getElementById('fDescrizione').value = campi.descrizione || ''
   document.getElementById('fAutore').value = campi.autore || ''
 
-  const c = dati.colori || COLORS_DEFAULT
+  const c = dati.settings?.colori || COLORS_DEFAULT
   document.getElementById('cPrimario').value = c.primario || COLORS_DEFAULT.primario
   document.getElementById('cSecondario').value = c.secondario || COLORS_DEFAULT.secondario
   document.getElementById('cSfondo').value = c.sfondo || COLORS_DEFAULT.sfondo
@@ -189,6 +203,16 @@ function incrementaVersione(v) {
   parti[2] = String(Number(parti[2] || 0) + 1)
   return parti.join('.')
 }
+
+// Navigazione tra le sezioni (menù orizzontale)
+document.querySelectorAll('.nav-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'))
+    btn.classList.add('active')
+    document.querySelectorAll('.page').forEach((p) => p.classList.add('hidden'))
+    document.getElementById('page-' + btn.dataset.page).classList.remove('hidden')
+  })
+})
 
 document.getElementById('fileInput').addEventListener('change', async (e) => {
   const file = e.target.files[0]
@@ -226,7 +250,8 @@ document.getElementById('btnSalva').addEventListener('click', () => {
     descrizione: document.getElementById('fDescrizione').value,
     autore: document.getElementById('fAutore').value
   }
-  dati.colori = {
+  dati.settings = dati.settings || {}
+  dati.settings.colori = {
     primario: document.getElementById('cPrimario').value,
     secondario: document.getElementById('cSecondario').value,
     sfondo: document.getElementById('cSfondo').value,
